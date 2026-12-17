@@ -64,8 +64,8 @@ Pengujian otomatis (`scripts/run_tests.py`) memakai server PostgreSQL lokal; ses
 Dosen pengampu: Riny Nurhajati, S.T., M.T.I.
 
 ## Publikasi
-- Artikel Medium: _[tambahkan URL]_
-- LinkedIn Project: _[tambahkan URL]_
+- Artikel Medium: https://medium.com/@radityavano08/merancang-sistem-laporan-operasional-jalan-tol-dengan-postgresql-77bb2bc2b723?postPublishedType=repub)
+- LinkedIn Project: https://www.linkedin.com/posts/raditya-radius-silvano-41911337a_basisdata-postgresql-sql-share-7539321043484827650-r7ik/?utm_source=share&utm_medium=member_desktop&rcm=ACoAADq8hYMBr3adTO6BFVXFWc7ndTbCFGdG5nI
 
 ## Catatan
 Password pada `08_keamanan.sql` berupa placeholder untuk lab. Jangan pernah menyimpan connection string atau password

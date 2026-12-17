@@ -1,0 +1,144 @@
+### Lingkungan
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+
+### PASANG ke-1 dari database kosong (install.sql + 08_keamanan.sql)
+                 cek                  | aktual | harapan | hasil 
+--------------------------------------+--------+---------+-------
+ jumlah tabel                         |     10 |      10 | LULUS
+ jumlah view                          |      4 |       4 | LULUS
+ jumlah trigger                       |     11 |      11 | LULUS
+ jumlah function                      |     15 |      15 | LULUS
+ foreign key                          |     12 |      12 | LULUS
+ baris laporan_kejadian               |     40 |      40 | LULUS
+ baris riwayat_status                 |    220 |     220 | LULUS
+ baris approval                       |     66 |      66 | LULUS
+ respon time tidak konsisten          |      0 |       0 | LULUS
+ status akhir beda dengan riwayat     |      0 |       0 | LULUS
+ status unit bertugas tidak konsisten |      0 |       0 | LULUS
+ laporan selesai tanpa 2 approval     |      0 |       0 | LULUS
+(12 rows)
+
+psql:sql/08_keamanan.sql:71: NOTICE:  policy "p_petugas_baca" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:72: NOTICE:  policy "p_petugas_tambah" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:73: NOTICE:  policy "p_petugas_ubah" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:74: NOTICE:  policy "p_staff_semua" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:75: NOTICE:  policy "p_approver_baca" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:110: NOTICE:  role "andi_ops" has already been granted membership in role "role_tol_petugas" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "bayu_ops" has already been granted membership in role "role_tol_petugas" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "eka_staff" has already been granted membership in role "role_tol_staff" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "gita_spv" has already been granted membership in role "role_tol_supervisor" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "indra_mgr" has already been granted membership in role "role_tol_manager" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "tol_laporan" has already been granted membership in role "role_tol_laporan" by role "postgres"
+08_keamanan.sql: OK
+role 9eedfb520a2491c29228a2d7ea9fd26d
+pengguna db606947ff92c71f06ac3235b2441138
+kategori_kejadian 7a95ea00e92bb4e135f4b006f3b9028d
+unit_petugas 23a7e8d760da00270bcb34f8b2ecc13e
+laporan_kejadian 0be5b5d5514d5f377f7c3020dbd14c94
+kendaraan_terlibat 3815099f2925eb2285510764a89671dc
+foto_dokumentasi 9abe20e7607d4e7a1633f4fc1975ff1a
+penanganan_laporan 569ff670ebe1644d4a87673a344cec2b
+riwayat_status 660b59e3d30971a22d60330ba45372fe
+approval baa2b922be13427686999f69026b4e98
+
+### PASANG ke-2 dari database kosong (install.sql + 08_keamanan.sql)
+                 cek                  | aktual | harapan | hasil 
+--------------------------------------+--------+---------+-------
+ jumlah tabel                         |     10 |      10 | LULUS
+ jumlah view                          |      4 |       4 | LULUS
+ jumlah trigger                       |     11 |      11 | LULUS
+ jumlah function                      |     15 |      15 | LULUS
+ foreign key                          |     12 |      12 | LULUS
+ baris laporan_kejadian               |     40 |      40 | LULUS
+ baris riwayat_status                 |    220 |     220 | LULUS
+ baris approval                       |     66 |      66 | LULUS
+ respon time tidak konsisten          |      0 |       0 | LULUS
+ status akhir beda dengan riwayat     |      0 |       0 | LULUS
+ status unit bertugas tidak konsisten |      0 |       0 | LULUS
+ laporan selesai tanpa 2 approval     |      0 |       0 | LULUS
+(12 rows)
+
+psql:sql/08_keamanan.sql:71: NOTICE:  policy "p_petugas_baca" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:72: NOTICE:  policy "p_petugas_tambah" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:73: NOTICE:  policy "p_petugas_ubah" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:74: NOTICE:  policy "p_staff_semua" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:75: NOTICE:  policy "p_approver_baca" for relation "laporan_kejadian" does not exist, skipping
+psql:sql/08_keamanan.sql:110: NOTICE:  role "andi_ops" has already been granted membership in role "role_tol_petugas" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "bayu_ops" has already been granted membership in role "role_tol_petugas" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "eka_staff" has already been granted membership in role "role_tol_staff" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "gita_spv" has already been granted membership in role "role_tol_supervisor" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "indra_mgr" has already been granted membership in role "role_tol_manager" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "tol_laporan" has already been granted membership in role "role_tol_laporan" by role "postgres"
+08_keamanan.sql: OK
+role 9eedfb520a2491c29228a2d7ea9fd26d
+pengguna db606947ff92c71f06ac3235b2441138
+kategori_kejadian 7a95ea00e92bb4e135f4b006f3b9028d
+unit_petugas 23a7e8d760da00270bcb34f8b2ecc13e
+laporan_kejadian 0be5b5d5514d5f377f7c3020dbd14c94
+kendaraan_terlibat 3815099f2925eb2285510764a89671dc
+foto_dokumentasi 9abe20e7607d4e7a1633f4fc1975ff1a
+penanganan_laporan 569ff670ebe1644d4a87673a344cec2b
+riwayat_status 660b59e3d30971a22d60330ba45372fe
+approval baa2b922be13427686999f69026b4e98
+CHECKSUM PASANG 1 DAN 2 IDENTIK
+
+### Pasang ulang di atas database yang sudah berisi (install.sql dijalankan lagi)
+                 cek                  | aktual | harapan | hasil 
+--------------------------------------+--------+---------+-------
+ jumlah tabel                         |     10 |      10 | LULUS
+ jumlah view                          |      4 |       4 | LULUS
+ jumlah trigger                       |     11 |      11 | LULUS
+ jumlah function                      |     15 |      15 | LULUS
+ foreign key                          |     12 |      12 | LULUS
+ baris laporan_kejadian               |     40 |      40 | LULUS
+ baris riwayat_status                 |    220 |     220 | LULUS
+ baris approval                       |     66 |      66 | LULUS
+ respon time tidak konsisten          |      0 |       0 | LULUS
+ status akhir beda dengan riwayat     |      0 |       0 | LULUS
+ status unit bertugas tidak konsisten |      0 |       0 | LULUS
+ laporan selesai tanpa 2 approval     |      0 |       0 | LULUS
+(12 rows)
+
+
+### Backup (pg_dump schema tol) lalu pulihkan ke database db_pulih
+ukuran backup: 63048 byte
+--- checksum asli
+role 9eedfb520a2491c29228a2d7ea9fd26d
+pengguna db606947ff92c71f06ac3235b2441138
+kategori_kejadian 7a95ea00e92bb4e135f4b006f3b9028d
+unit_petugas 23a7e8d760da00270bcb34f8b2ecc13e
+laporan_kejadian 0be5b5d5514d5f377f7c3020dbd14c94
+kendaraan_terlibat 3815099f2925eb2285510764a89671dc
+foto_dokumentasi 9abe20e7607d4e7a1633f4fc1975ff1a
+penanganan_laporan 569ff670ebe1644d4a87673a344cec2b
+riwayat_status 660b59e3d30971a22d60330ba45372fe
+approval baa2b922be13427686999f69026b4e98
+--- checksum hasil pemulihan
+role 9eedfb520a2491c29228a2d7ea9fd26d
+pengguna db606947ff92c71f06ac3235b2441138
+kategori_kejadian 7a95ea00e92bb4e135f4b006f3b9028d
+unit_petugas 23a7e8d760da00270bcb34f8b2ecc13e
+laporan_kejadian 0be5b5d5514d5f377f7c3020dbd14c94
+kendaraan_terlibat 3815099f2925eb2285510764a89671dc
+foto_dokumentasi 9abe20e7607d4e7a1633f4fc1975ff1a
+penanganan_laporan 569ff670ebe1644d4a87673a344cec2b
+riwayat_status 660b59e3d30971a22d60330ba45372fe
+approval baa2b922be13427686999f69026b4e98
+DATA HASIL PEMULIHAN IDENTIK
+--- smoke test pada db_pulih
+                 cek                  | aktual | harapan | hasil 
+--------------------------------------+--------+---------+-------
+ jumlah tabel                         |     10 |      10 | LULUS
+ jumlah view                          |      4 |       4 | LULUS
+ jumlah trigger                       |     11 |      11 | LULUS
+ jumlah function                      |     15 |      15 | LULUS
+ foreign key                          |     12 |      12 | LULUS
+ baris laporan_kejadian               |     40 |      40 | LULUS
+ baris riwayat_status                 |    220 |     220 | LULUS
+ baris approval                       |     66 |      66 | LULUS
+ respon time tidak konsisten          |      0 |       0 | LULUS
+ status akhir beda dengan riwayat     |      0 |       0 | LULUS
+ status unit bertugas tidak konsisten |      0 |       0 | LULUS
+ laporan selesai tanpa 2 approval     |      0 |       0 | LULUS
+(12 rows)
+

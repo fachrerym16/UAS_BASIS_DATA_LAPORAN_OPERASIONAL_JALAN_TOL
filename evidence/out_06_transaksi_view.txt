@@ -1,0 +1,253 @@
+SET search_path TO tol, public;
+SET
+SELECT 'D1 sebelum' AS tahap, COUNT(*) AS jumlah_kategori FROM kategori_kejadian;
+   tahap    | jumlah_kategori 
+------------+-----------------
+ D1 sebelum |               9
+(1 row)
+
+INSERT INTO kategori_kejadian (nama_kategori, sub_kendala) VALUES ('gangguan_lain', 'kabut asap')
+RETURNING id_kategori, nama_kategori, sub_kendala;
+ id_kategori | nama_kategori | sub_kendala 
+-------------+---------------+-------------
+          10 | gangguan_lain | kabut asap
+(1 row)
+
+INSERT 0 1
+UPDATE kategori_kejadian SET sub_kendala = 'asap kebakaran lahan'
+ WHERE nama_kategori = 'gangguan_lain' AND sub_kendala = 'kabut asap'
+RETURNING id_kategori, sub_kendala;
+ id_kategori |     sub_kendala      
+-------------+----------------------
+          10 | asap kebakaran lahan
+(1 row)
+
+UPDATE 1
+SELECT k.id_kategori, k.sub_kendala,
+       (SELECT COUNT(*) FROM laporan_kejadian l WHERE l.id_kategori = k.id_kategori) AS dirujuk
+  FROM kategori_kejadian k WHERE sub_kendala = 'asap kebakaran lahan';
+ id_kategori |     sub_kendala      | dirujuk 
+-------------+----------------------+---------
+          10 | asap kebakaran lahan |       0
+(1 row)
+
+DELETE FROM kategori_kejadian WHERE sub_kendala = 'asap kebakaran lahan' RETURNING id_kategori;
+ id_kategori 
+-------------
+          10
+(1 row)
+
+DELETE 1
+SELECT 'D1 sesudah' AS tahap, COUNT(*) AS jumlah_kategori FROM kategori_kejadian;
+   tahap    | jumlah_kategori 
+------------+-----------------
+ D1 sesudah |               9
+(1 row)
+
+SELECT 'T1 sebelum' AS tahap, l.id_laporan, l.status_laporan, u.kode_unit, u.status_unit
+  FROM laporan_kejadian l, unit_petugas u WHERE l.id_laporan = 40 AND u.kode_unit = '212';
+   tahap    | id_laporan | status_laporan | kode_unit | status_unit 
+------------+------------+----------------+-----------+-------------
+ T1 sebelum |         40 | baru           | 212       | siaga
+(1 row)
+
+BEGIN;
+BEGIN
+SELECT fn_tugaskan_unit(40, '212', 'utama', 'Bayu Pratama') AS hasil;
+             hasil             
+-------------------------------
+ BERHASIL: unit 212 ditugaskan
+(1 row)
+
+SELECT fn_ubah_status(40, 'menuju_tkp', 2, 'Unit 212 berangkat');
+ fn_ubah_status 
+----------------
+ 
+(1 row)
+
+COMMIT;
+COMMIT
+SELECT 'T1 sesudah COMMIT' AS tahap, l.id_laporan, l.status_laporan, u.kode_unit, u.status_unit
+  FROM laporan_kejadian l, unit_petugas u WHERE l.id_laporan = 40 AND u.kode_unit = '212';
+       tahap       | id_laporan | status_laporan | kode_unit | status_unit 
+-------------------+------------+----------------+-----------+-------------
+ T1 sesudah COMMIT |         40 | menuju_tkp     | 212       | bertugas
+(1 row)
+
+SELECT id_laporan, status_lama, status_baru, id_pengguna_pengubah, catatan
+  FROM riwayat_status WHERE id_laporan = 40 ORDER BY id_riwayat;
+ id_laporan | status_lama | status_baru | id_pengguna_pengubah |      catatan       
+------------+-------------+-------------+----------------------+--------------------
+         40 |             | baru        |                    2 | 
+         40 | baru        | menuju_tkp  |                    2 | Unit 212 berangkat
+(2 rows)
+
+SELECT 'T2 sebelum' AS tahap, COUNT(*) AS jumlah_laporan FROM laporan_kejadian;
+   tahap    | jumlah_laporan 
+------------+----------------
+ T2 sebelum |             40
+(1 row)
+
+BEGIN;
+BEGIN
+SELECT fn_buat_laporan(1, 3::SMALLINT, '2026-12-17 07:30', '21+300', 'A', 'Ban pecah (uji rollback)') AS id_baru;
+ id_baru 
+---------
+      41
+(1 row)
+
+SELECT 'T2 di dalam transaksi' AS tahap, COUNT(*) AS jumlah_laporan FROM laporan_kejadian;
+         tahap         | jumlah_laporan 
+-----------------------+----------------
+ T2 di dalam transaksi |             41
+(1 row)
+
+ROLLBACK;
+ROLLBACK
+SELECT 'T2 setelah ROLLBACK' AS tahap, COUNT(*) AS jumlah_laporan FROM laporan_kejadian;
+        tahap        | jumlah_laporan 
+---------------------+----------------
+ T2 setelah ROLLBACK |             40
+(1 row)
+
+SELECT 'T3 sebelum' AS tahap, (SELECT COUNT(*) FROM laporan_kejadian) AS laporan,
+       (SELECT COUNT(*) FROM penanganan_laporan) AS penanganan;
+   tahap    | laporan | penanganan 
+------------+---------+------------
+ T3 sebelum |      40 |         60
+(1 row)
+
+BEGIN;
+BEGIN
+SELECT fn_buat_laporan(1, 4::SMALLINT, '2026-12-17 07:45', '30+100', 'B', 'Mesin mati (uji transaksi gagal)') AS id_baru;
+ id_baru 
+---------
+      42
+(1 row)
+
+SELECT fn_tugaskan_unit(currval(pg_get_serial_sequence('tol.laporan_kejadian','id_laporan'))::INT,
+                        'G04', 'utama', 'Petugas uji');
+psql:sql/06_dml_transaksi_view.sql:46: ERROR:  Unit sedang bertugas atau nonaktif
+CONTEXT:  PL/pgSQL function trg_penanganan_bi() line 18 at RAISE
+SQL statement "INSERT INTO penanganan_laporan (id_laporan, id_unit, peran_unit, nama_petugas_pelaksana)
+  VALUES (p_laporan, v_unit, p_peran, p_petugas)"
+PL/pgSQL function fn_tugaskan_unit(integer,character varying,character varying,character varying) line 5 at SQL statement
+SELECT 'perintah ini diabaikan karena transaksi sudah gagal';
+psql:sql/06_dml_transaksi_view.sql:47: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK;
+ROLLBACK
+SELECT 'T3 sesudah ROLLBACK' AS tahap, (SELECT COUNT(*) FROM laporan_kejadian) AS laporan,
+       (SELECT COUNT(*) FROM penanganan_laporan) AS penanganan;
+        tahap        | laporan | penanganan 
+---------------------+---------+------------
+ T3 sesudah ROLLBACK |      40 |         60
+(1 row)
+
+SELECT 'T4 sebelum' AS tahap, id_laporan, uraian_kejadian,
+       (SELECT COUNT(*) FROM penanganan_laporan p WHERE p.id_laporan = 39) AS jumlah_unit
+  FROM laporan_kejadian WHERE id_laporan = 39;
+   tahap    | id_laporan |            uraian_kejadian            | jumlah_unit 
+------------+------------+---------------------------------------+-------------
+ T4 sebelum |         39 | Tabrakan tunggal di KM 16+200 jalur A |           2
+(1 row)
+
+BEGIN;
+BEGIN
+UPDATE laporan_kejadian SET uraian_kejadian = uraian_kejadian || ' (dicek staff)' WHERE id_laporan = 39;
+UPDATE 1
+SAVEPOINT sp_setelah_uraian;
+SAVEPOINT
+SELECT fn_tugaskan_unit(39, 'R01', 'pendukung', 'Deni Kurniawan') AS hasil;
+             hasil             
+-------------------------------
+ BERHASIL: unit R01 ditugaskan
+(1 row)
+
+SELECT 'T4 sebelum ROLLBACK TO' AS tahap, COUNT(*) AS jumlah_unit FROM penanganan_laporan WHERE id_laporan = 39;
+         tahap          | jumlah_unit 
+------------------------+-------------
+ T4 sebelum ROLLBACK TO |           3
+(1 row)
+
+ROLLBACK TO SAVEPOINT sp_setelah_uraian;
+ROLLBACK
+COMMIT;
+COMMIT
+SELECT 'T4 sesudah' AS tahap, id_laporan, uraian_kejadian,
+       (SELECT COUNT(*) FROM penanganan_laporan p WHERE p.id_laporan = 39) AS jumlah_unit
+  FROM laporan_kejadian WHERE id_laporan = 39;
+   tahap    | id_laporan |                   uraian_kejadian                   | jumlah_unit 
+------------+------------+-----------------------------------------------------+-------------
+ T4 sesudah |         39 | Tabrakan tunggal di KM 16+200 jalur A (dicek staff) |           2
+(1 row)
+
+UPDATE v_laporan_aktif SET uraian_kejadian = 'Mesin mati, kendaraan di bahu jalan' WHERE id_laporan = 38;
+UPDATE 1
+SELECT id_laporan, uraian_kejadian FROM laporan_kejadian WHERE id_laporan = 38;
+ id_laporan |           uraian_kejadian           
+------------+-------------------------------------
+         38 | Mesin mati, kendaraan di bahu jalan
+(1 row)
+
+SELECT * FROM v_detail_laporan WHERE status_laporan <> 'selesai' ORDER BY id_laporan;
+ id_laporan |     waktu_lapor     |  nama_kategori  |   sub_kendala    | lokasi_km | lokasi_jalur |    pelapor    | unit_penanganan | respon_time_menit | durasi_penanganan_menit |    status_laporan    
+------------+---------------------+-----------------+------------------+-----------+--------------+---------------+-----------------+-------------------+-------------------------+----------------------
+         15 | 2026-10-13 19:49:00 | kecelakaan      | tabrakan tunggal | 13+400    | B            | Bayu Pratama  | 212, G03        |             17.00 |                   59.00 | ditolak
+         19 | 2026-10-25 18:46:00 | gangguan_lain   | benda di jalan   | 3+600     | B            | Bayu Pratama  | 212             |             37.00 |                   30.00 | ditolak
+         34 | 2026-12-10 14:19:00 | kecelakaan      | tabrakan tunggal | 11+200    | A            | Bayu Pratama  | 212, G02        |              7.00 |                   32.00 | disetujui_supervisor
+         35 | 2026-12-11 15:47:00 | kendaraan_mogok | overheat         | 34+000    | B            | Citra Lestari | G03, 212        |              7.00 |                   46.00 | menunggu_approval
+         36 | 2026-12-12 07:22:00 | kendaraan_mogok | overheat         | 8+400     | B            | Citra Lestari | G03             |             20.00 |                   65.00 | disetujui_supervisor
+         37 | 2026-12-13 08:08:00 | gangguan_lain   | hewan melintas   | 1+100     | B            | Andi Saputra  | 211             |             16.00 |                   56.00 | menunggu_approval
+         38 | 2026-12-14 09:26:00 | kendaraan_mogok | kehabisan BBM    | 37+700    | A            | Citra Lestari | G02             |             18.00 |                         | ditangani
+         39 | 2026-12-15 10:10:00 | kecelakaan      | tabrakan tunggal | 16+200    | A            | Andi Saputra  | 211, G01        |                   |                         | menuju_tkp
+         40 | 2026-12-16 11:57:00 | gangguan_lain   | benda di jalan   | 30+400    | B            | Bayu Pratama  | 212             |                   |                         | menuju_tkp
+(9 rows)
+
+SELECT * FROM v_rekap_bulanan WHERE bulan = '2026-11' ORDER BY nama_kategori;
+  bulan  |  nama_kategori  | jumlah_laporan | rata_respon_menit | rata_durasi_menit 
+---------+-----------------+----------------+-------------------+-------------------
+ 2026-11 | gangguan_lain   |              2 |             34.00 |             77.50
+ 2026-11 | kecelakaan      |              3 |             15.67 |             43.00
+ 2026-11 | kendaraan_mogok |              5 |             22.20 |             54.60
+(3 rows)
+
+SELECT * FROM v_kinerja_unit_readonly ORDER BY kode_unit;
+ kode_unit | jenis_unit | jumlah_penanganan | rata_respon_menit 
+-----------+------------+-------------------+-------------------
+ 211       | patroli    |                 6 |             28.67
+ 212       | patroli    |                10 |             19.60
+ G01       | derek      |                 8 |             28.50
+ G02       | derek      |                 5 |             21.20
+ G03       | derek      |                 7 |             14.86
+ R01       | rescue     |                 2 |             17.00
+(6 rows)
+
+CREATE VIEW v_sementara AS SELECT kode_unit FROM unit_petugas;
+CREATE VIEW
+SELECT table_name FROM information_schema.views WHERE table_schema = 'tol' ORDER BY 1;
+       table_name        
+-------------------------
+ v_detail_laporan
+ v_kinerja_unit_readonly
+ v_laporan_aktif
+ v_rekap_bulanan
+ v_sementara
+(5 rows)
+
+DROP VIEW v_sementara;
+DROP VIEW
+SELECT table_name FROM information_schema.views WHERE table_schema = 'tol' ORDER BY 1;
+       table_name        
+-------------------------
+ v_detail_laporan
+ v_kinerja_unit_readonly
+ v_laporan_aktif
+ v_rekap_bulanan
+(4 rows)
+
+SELECT COUNT(*) AS unit_tetap FROM unit_petugas;
+ unit_tetap 
+------------
+          8
+(1 row)
+

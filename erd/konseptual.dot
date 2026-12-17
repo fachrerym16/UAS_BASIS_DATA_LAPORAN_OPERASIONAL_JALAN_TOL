@@ -1,0 +1,27 @@
+graph G {
+  graph [rankdir=TB, splines=true, nodesep=0.3, ranksep=0.55, fontname="Helvetica", bgcolor=white, pad=0.2];
+  node [fontname="Helvetica", fontsize=11];
+  edge [fontname="Helvetica", fontsize=10, color="#444444"];
+  node [shape=box, style="filled", fillcolor="#e8f0fb", color="#2f5597", penwidth=1.4];
+  ROLE; PENGGUNA; KATEGORI_KEJADIAN; LAPORAN_KEJADIAN [fillcolor="#fde9d9", color="#c55a11", penwidth=2];
+  KENDARAAN_TERLIBAT; FOTO_DOKUMENTASI; UNIT_PETUGAS; RIWAYAT_STATUS; APPROVAL;
+  PENANGANAN_LAPORAN [shape=box, peripheries=2, fillcolor="#fff2cc", color="#bf9000"];
+  node [shape=diamond, style=filled, fillcolor="#f2f2f2", color="#7f7f7f", fontsize=9, width=1.1, height=0.55];
+  r1 [label="memiliki"]; r2 [label="melaporkan"]; r3 [label="mengelompokkan"];
+  r4 [label="melibatkan"]; r5 [label="didokumentasi"]; r6 [label="mencatat"]; r7 [label="disetujui"];
+  r8 [label="memutuskan"]; r9 [label="mengubah"]; r10 [label="mengunggah"];
+  ROLE -- r1 [label="1"]; r1 -- PENGGUNA [label="N"];
+  PENGGUNA -- r2 [label="1"]; r2 -- LAPORAN_KEJADIAN [label="N"];
+  KATEGORI_KEJADIAN -- r3 [label="1"]; r3 -- LAPORAN_KEJADIAN [label="N"];
+  LAPORAN_KEJADIAN -- r4 [label="1"]; r4 -- KENDARAAN_TERLIBAT [label="N"];
+  LAPORAN_KEJADIAN -- r5 [label="1"]; r5 -- FOTO_DOKUMENTASI [label="N"];
+  LAPORAN_KEJADIAN -- r6 [label="1"]; r6 -- RIWAYAT_STATUS [label="N"];
+  LAPORAN_KEJADIAN -- r7 [label="1"]; r7 -- APPROVAL [label="0..2"];
+  PENGGUNA -- r8 [label="1"]; r8 -- APPROVAL [label="N"];
+  PENGGUNA -- r9 [label="1"]; r9 -- RIWAYAT_STATUS [label="N"];
+  PENGGUNA -- r10 [label="1"]; r10 -- FOTO_DOKUMENTASI [label="N"];
+  LAPORAN_KEJADIAN -- PENANGANAN_LAPORAN [label="1 : N", style=bold];
+  UNIT_PETUGAS -- PENANGANAN_LAPORAN [label="1 : N", style=bold];
+  {rank=same; ROLE; KATEGORI_KEJADIAN; UNIT_PETUGAS}
+  {rank=same; KENDARAAN_TERLIBAT; FOTO_DOKUMENTASI; RIWAYAT_STATUS; APPROVAL}
+}

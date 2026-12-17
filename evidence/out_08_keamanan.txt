@@ -1,0 +1,190 @@
+SET search_path TO tol, public;
+SET
+DO $$
+DECLARE r TEXT;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['role_tol_petugas','role_tol_staff','role_tol_supervisor','role_tol_manager','role_tol_laporan']
+  LOOP
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      EXECUTE format('CREATE ROLE %I NOLOGIN', r);
+    END IF;
+  END LOOP;
+END $$;
+DO
+REVOKE ALL ON SCHEMA tol FROM PUBLIC;
+REVOKE
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA tol FROM PUBLIC;
+REVOKE
+GRANT USAGE ON SCHEMA tol TO role_tol_petugas, role_tol_staff, role_tol_supervisor, role_tol_manager, role_tol_laporan;
+GRANT
+GRANT SELECT ON role, kategori_kejadian, unit_petugas TO role_tol_petugas, role_tol_staff, role_tol_supervisor, role_tol_manager;
+GRANT
+GRANT SELECT (id_pengguna, id_role, nama_lengkap, username, unit_kerja, status_aktif) ON pengguna
+  TO role_tol_petugas, role_tol_staff, role_tol_supervisor, role_tol_manager;
+GRANT
+GRANT SELECT, INSERT ON laporan_kejadian TO role_tol_petugas;
+GRANT
+GRANT UPDATE (status_laporan, uraian_kejadian, waktu_tiba_tkp, waktu_selesai) ON laporan_kejadian TO role_tol_petugas;
+GRANT
+GRANT SELECT, INSERT ON penanganan_laporan, kendaraan_terlibat, foto_dokumentasi TO role_tol_petugas;
+GRANT
+GRANT SELECT ON riwayat_status TO role_tol_petugas;
+GRANT
+GRANT SELECT ON v_laporan_aktif TO role_tol_petugas;
+GRANT
+GRANT EXECUTE ON FUNCTION fn_buat_laporan(INTEGER,SMALLINT,TIMESTAMP,VARCHAR,CHAR,TEXT),
+                         fn_tugaskan_unit(INTEGER,VARCHAR,VARCHAR,VARCHAR),
+                         fn_ubah_status(INTEGER,VARCHAR,INTEGER,VARCHAR), fn_pengubah(INTEGER) TO role_tol_petugas;
+GRANT
+GRANT SELECT, INSERT, UPDATE, DELETE ON laporan_kejadian TO role_tol_staff;
+GRANT
+GRANT SELECT, INSERT, UPDATE ON penanganan_laporan, kendaraan_terlibat, foto_dokumentasi TO role_tol_staff;
+GRANT
+GRANT SELECT ON riwayat_status, approval TO role_tol_staff;
+GRANT
+GRANT SELECT, UPDATE ON v_laporan_aktif TO role_tol_staff;
+GRANT
+GRANT SELECT ON v_detail_laporan, v_rekap_bulanan TO role_tol_staff;
+GRANT
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA tol TO role_tol_staff;
+GRANT
+GRANT SELECT ON laporan_kejadian, penanganan_laporan, kendaraan_terlibat, foto_dokumentasi, riwayat_status
+  TO role_tol_supervisor, role_tol_manager;
+GRANT
+GRANT SELECT, INSERT ON approval TO role_tol_supervisor, role_tol_manager;
+GRANT
+GRANT SELECT ON v_detail_laporan TO role_tol_supervisor, role_tol_manager;
+GRANT
+GRANT SELECT ON v_rekap_bulanan, v_kinerja_unit_readonly TO role_tol_manager;
+GRANT
+GRANT EXECUTE ON FUNCTION fn_laporan_tertunda(TIMESTAMP,INTEGER), fn_pengubah(INTEGER)
+  TO role_tol_supervisor, role_tol_manager;
+GRANT
+GRANT EXECUTE ON FUNCTION fn_rekap_respon_unit(DATE,DATE,NUMERIC) TO role_tol_manager;
+GRANT
+GRANT SELECT ON v_kinerja_unit_readonly, v_rekap_bulanan TO role_tol_laporan;
+GRANT
+CREATE OR REPLACE FUNCTION fn_id_pengguna_saya() RETURNS INTEGER
+LANGUAGE sql STABLE SET search_path = tol, pg_temp AS $$
+  SELECT id_pengguna FROM pengguna WHERE username = current_user AND status_aktif
+$$;
+CREATE FUNCTION
+REVOKE EXECUTE ON FUNCTION fn_id_pengguna_saya() FROM PUBLIC;
+REVOKE
+GRANT EXECUTE ON FUNCTION fn_id_pengguna_saya() TO role_tol_petugas;
+GRANT
+ALTER TABLE laporan_kejadian ENABLE ROW LEVEL SECURITY;
+ALTER TABLE
+DROP POLICY IF EXISTS p_petugas_baca ON laporan_kejadian;
+psql:sql/08_keamanan.sql:71: NOTICE:  policy "p_petugas_baca" for relation "laporan_kejadian" does not exist, skipping
+DROP POLICY
+DROP POLICY IF EXISTS p_petugas_tambah ON laporan_kejadian;
+psql:sql/08_keamanan.sql:72: NOTICE:  policy "p_petugas_tambah" for relation "laporan_kejadian" does not exist, skipping
+DROP POLICY
+DROP POLICY IF EXISTS p_petugas_ubah ON laporan_kejadian;
+psql:sql/08_keamanan.sql:73: NOTICE:  policy "p_petugas_ubah" for relation "laporan_kejadian" does not exist, skipping
+DROP POLICY
+DROP POLICY IF EXISTS p_staff_semua ON laporan_kejadian;
+psql:sql/08_keamanan.sql:74: NOTICE:  policy "p_staff_semua" for relation "laporan_kejadian" does not exist, skipping
+DROP POLICY
+DROP POLICY IF EXISTS p_approver_baca ON laporan_kejadian;
+psql:sql/08_keamanan.sql:75: NOTICE:  policy "p_approver_baca" for relation "laporan_kejadian" does not exist, skipping
+DROP POLICY
+CREATE POLICY p_petugas_baca ON laporan_kejadian FOR SELECT TO role_tol_petugas
+  USING (id_pengguna_pelapor = fn_id_pengguna_saya());
+CREATE POLICY
+CREATE POLICY p_petugas_tambah ON laporan_kejadian FOR INSERT TO role_tol_petugas
+  WITH CHECK (id_pengguna_pelapor = fn_id_pengguna_saya());
+CREATE POLICY
+CREATE POLICY p_petugas_ubah ON laporan_kejadian FOR UPDATE TO role_tol_petugas
+  USING (id_pengguna_pelapor = fn_id_pengguna_saya())
+  WITH CHECK (id_pengguna_pelapor = fn_id_pengguna_saya());
+CREATE POLICY
+CREATE POLICY p_staff_semua ON laporan_kejadian FOR ALL TO role_tol_staff USING (true) WITH CHECK (true);
+CREATE POLICY
+CREATE POLICY p_approver_baca ON laporan_kejadian FOR SELECT TO role_tol_supervisor, role_tol_manager
+  USING (true);
+CREATE POLICY
+DO $$
+DECLARE a TEXT[];
+BEGIN
+  FOREACH a SLICE 1 IN ARRAY ARRAY[
+    ['andi_ops','GANTI_PASSWORD_PETUGAS','role_tol_petugas'],
+    ['bayu_ops','GANTI_PASSWORD_PETUGAS2','role_tol_petugas'],
+    ['eka_staff','GANTI_PASSWORD_STAFF','role_tol_staff'],
+    ['gita_spv','GANTI_PASSWORD_SUPERVISOR','role_tol_supervisor'],
+    ['indra_mgr','GANTI_PASSWORD_MANAGER','role_tol_manager'],
+    ['tol_laporan','GANTI_PASSWORD_LAPORAN','role_tol_laporan']]
+  LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = a[1]) THEN
+      BEGIN
+        EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', a[1], a[2]);
+      EXCEPTION WHEN insufficient_privilege THEN
+        RAISE NOTICE 'Akun % sudah ada dan dibuat role lain; password tidak diubah', a[1];
+      END;
+    ELSE
+      EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L', a[1], a[2]);
+    END IF;
+    EXECUTE format('GRANT %I TO %I', a[3], a[1]);
+  END LOOP;
+END $$;
+psql:sql/08_keamanan.sql:110: NOTICE:  role "andi_ops" has already been granted membership in role "role_tol_petugas" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "bayu_ops" has already been granted membership in role "role_tol_petugas" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "eka_staff" has already been granted membership in role "role_tol_staff" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "gita_spv" has already been granted membership in role "role_tol_supervisor" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "indra_mgr" has already been granted membership in role "role_tol_manager" by role "postgres"
+psql:sql/08_keamanan.sql:110: NOTICE:  role "tol_laporan" has already been granted membership in role "role_tol_laporan" by role "postgres"
+DO
+SELECT grantee, table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type) AS hak
+  FROM information_schema.role_table_grants
+ WHERE table_schema = 'tol' AND grantee LIKE 'role_tol_%'
+ GROUP BY grantee, table_name ORDER BY grantee, table_name;
+       grantee       |       table_name        |              hak               
+---------------------+-------------------------+--------------------------------
+ role_tol_laporan    | v_kinerja_unit_readonly | SELECT
+ role_tol_laporan    | v_rekap_bulanan         | SELECT
+ role_tol_manager    | approval                | INSERT, SELECT
+ role_tol_manager    | foto_dokumentasi        | SELECT
+ role_tol_manager    | kategori_kejadian       | SELECT
+ role_tol_manager    | kendaraan_terlibat      | SELECT
+ role_tol_manager    | laporan_kejadian        | SELECT
+ role_tol_manager    | penanganan_laporan      | SELECT
+ role_tol_manager    | riwayat_status          | SELECT
+ role_tol_manager    | role                    | SELECT
+ role_tol_manager    | unit_petugas            | SELECT
+ role_tol_manager    | v_detail_laporan        | SELECT
+ role_tol_manager    | v_kinerja_unit_readonly | SELECT
+ role_tol_manager    | v_rekap_bulanan         | SELECT
+ role_tol_petugas    | foto_dokumentasi        | INSERT, SELECT
+ role_tol_petugas    | kategori_kejadian       | SELECT
+ role_tol_petugas    | kendaraan_terlibat      | INSERT, SELECT
+ role_tol_petugas    | laporan_kejadian        | INSERT, SELECT
+ role_tol_petugas    | penanganan_laporan      | INSERT, SELECT
+ role_tol_petugas    | riwayat_status          | SELECT
+ role_tol_petugas    | role                    | SELECT
+ role_tol_petugas    | unit_petugas            | SELECT
+ role_tol_petugas    | v_laporan_aktif         | SELECT
+ role_tol_staff      | approval                | SELECT
+ role_tol_staff      | foto_dokumentasi        | INSERT, SELECT, UPDATE
+ role_tol_staff      | kategori_kejadian       | SELECT
+ role_tol_staff      | kendaraan_terlibat      | INSERT, SELECT, UPDATE
+ role_tol_staff      | laporan_kejadian        | DELETE, INSERT, SELECT, UPDATE
+ role_tol_staff      | penanganan_laporan      | INSERT, SELECT, UPDATE
+ role_tol_staff      | riwayat_status          | SELECT
+ role_tol_staff      | role                    | SELECT
+ role_tol_staff      | unit_petugas            | SELECT
+ role_tol_staff      | v_detail_laporan        | SELECT
+ role_tol_staff      | v_laporan_aktif         | SELECT, UPDATE
+ role_tol_staff      | v_rekap_bulanan         | SELECT
+ role_tol_supervisor | approval                | INSERT, SELECT
+ role_tol_supervisor | foto_dokumentasi        | SELECT
+ role_tol_supervisor | kategori_kejadian       | SELECT
+ role_tol_supervisor | kendaraan_terlibat      | SELECT
+ role_tol_supervisor | laporan_kejadian        | SELECT
+ role_tol_supervisor | penanganan_laporan      | SELECT
+ role_tol_supervisor | riwayat_status          | SELECT
+ role_tol_supervisor | role                    | SELECT
+ role_tol_supervisor | unit_petugas            | SELECT
+ role_tol_supervisor | v_detail_laporan        | SELECT
+(45 rows)
+

@@ -1,0 +1,288 @@
+DROP SCHEMA IF EXISTS tol_perf CASCADE;
+psql:sql/07b_benchmark_explain.sql:4: NOTICE:  drop cascades to 2 other objects
+DETAIL:  drop cascades to table tol_perf.laporan_kejadian
+drop cascades to table tol_perf.penanganan_laporan
+DROP SCHEMA
+CREATE SCHEMA tol_perf;
+CREATE SCHEMA
+SET search_path TO tol_perf, public;
+SET
+SET max_parallel_workers_per_gather = 0;
+SET
+CREATE TABLE laporan_kejadian (
+  id_laporan INTEGER PRIMARY KEY, id_pengguna_pelapor INTEGER NOT NULL, id_kategori SMALLINT NOT NULL,
+  waktu_lapor TIMESTAMP(0) NOT NULL, lokasi_km VARCHAR(7) NOT NULL, lokasi_jalur CHAR(1) NOT NULL,
+  uraian_kejadian TEXT NOT NULL, status_laporan VARCHAR(25) NOT NULL,
+  waktu_tiba_tkp TIMESTAMP(0), waktu_selesai TIMESTAMP(0),
+  respon_time_menit NUMERIC(8,2) GENERATED ALWAYS AS (ROUND(EXTRACT(EPOCH FROM (waktu_tiba_tkp - waktu_lapor))/60.0,2)) STORED,
+  durasi_penanganan_menit NUMERIC(8,2) GENERATED ALWAYS AS (ROUND(EXTRACT(EPOCH FROM (waktu_selesai - waktu_tiba_tkp))/60.0,2)) STORED);
+CREATE TABLE
+CREATE TABLE penanganan_laporan (
+  id_laporan INTEGER NOT NULL, id_unit SMALLINT NOT NULL, peran_unit VARCHAR(10) NOT NULL,
+  PRIMARY KEY (id_laporan, id_unit));
+CREATE TABLE
+CREATE INDEX ix_perf_laporan_kategori ON laporan_kejadian (id_kategori);
+CREATE INDEX
+INSERT INTO laporan_kejadian (id_laporan,id_pengguna_pelapor,id_kategori,waktu_lapor,lokasi_km,lokasi_jalur,
+                              uraian_kejadian,status_laporan,waktu_tiba_tkp,waktu_selesai)
+SELECT n, 1 + n % 4, 1 + n % 9,
+       TIMESTAMP '2022-01-01' + (n * INTERVAL '7 minutes'),
+       (n % 40) || '+' || lpad(((n % 10) * 100)::text, 3, '0'), CASE WHEN n % 2 = 0 THEN 'A' ELSE 'B' END,
+       'sintetis',
+       CASE WHEN n % 100 = 0 THEN 'menunggu_approval' WHEN n % 100 = 1 THEN 'disetujui_supervisor' ELSE 'selesai' END,
+       TIMESTAMP '2022-01-01' + (n * INTERVAL '7 minutes') + ((5 + n % 40) * INTERVAL '1 minute'),
+       TIMESTAMP '2022-01-01' + (n * INTERVAL '7 minutes') + ((5 + n % 40 + 15 + n % 70) * INTERVAL '1 minute')
+  FROM generate_series(1, 200000) AS n;
+INSERT 0 200000
+INSERT INTO penanganan_laporan SELECT n, 1 + n % 8, 'utama' FROM generate_series(1, 200000) n;
+INSERT 0 200000
+INSERT INTO penanganan_laporan SELECT n, 1 + (n + 3) % 8, 'pendukung' FROM generate_series(1, 200000) n WHERE n % 3 = 0;
+INSERT 0 66666
+ANALYZE laporan_kejadian;
+ANALYZE
+ANALYZE penanganan_laporan;
+ANALYZE
+SELECT (SELECT COUNT(*) FROM laporan_kejadian) AS laporan, (SELECT COUNT(*) FROM penanganan_laporan) AS penanganan;
+ laporan | penanganan 
+---------+------------
+  200000 |     266666
+(1 row)
+
+SELECT '=== SEBELUM INDEKS ===' AS info;
+          info          
+------------------------
+ === SEBELUM INDEKS ===
+(1 row)
+
+SELECT '--- Q-A antrean approval lama' AS query_uji;
+           query_uji           
+-------------------------------
+ --- Q-A antrean approval lama
+(1 row)
+
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING ON, SUMMARY ON)
+SELECT id_laporan, waktu_lapor FROM laporan_kejadian
+ WHERE status_laporan = 'menunggu_approval' AND waktu_lapor < '2024-01-01';
+                                                               QUERY PLAN                                                                
+-----------------------------------------------------------------------------------------------------------------------------------------
+ Seq Scan on laporan_kejadian (actual time=0.022..25.073 rows=1501 loops=1)
+   Filter: ((waktu_lapor < '2024-01-01 00:00:00'::timestamp without time zone) AND ((status_laporan)::text = 'menunggu_approval'::text))
+   Rows Removed by Filter: 198499
+   Buffers: shared hit=2858
+ Planning:
+   Buffers: shared hit=14
+ Planning Time: 0.117 ms
+ Execution Time: 25.191 ms
+(8 rows)
+
+SELECT 'Q-A hasil' AS cek, COUNT(*) AS baris, md5(string_agg(id_laporan::text, ',' ORDER BY id_laporan)) AS sidik
+  FROM laporan_kejadian WHERE status_laporan = 'menunggu_approval' AND waktu_lapor < '2024-01-01';
+    cek    | baris |              sidik               
+-----------+-------+----------------------------------
+ Q-A hasil |  1501 | bb0d155fcca2af0edb4436a0472ec67d
+(1 row)
+
+SELECT '--- Q-B rekap satu bulan per kategori' AS query_uji;
+               query_uji               
+---------------------------------------
+ --- Q-B rekap satu bulan per kategori
+(1 row)
+
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING ON, SUMMARY ON)
+SELECT id_kategori, COUNT(*), ROUND(AVG(respon_time_menit),2), ROUND(AVG(durasi_penanganan_menit),2)
+  FROM laporan_kejadian WHERE waktu_lapor >= '2024-03-01' AND waktu_lapor < '2024-04-01'
+ GROUP BY id_kategori;
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate (actual time=21.904..21.921 rows=9 loops=1)
+   Group Key: id_kategori
+   Batches: 1  Memory Usage: 24kB
+   Buffers: shared hit=2858
+   ->  Seq Scan on laporan_kejadian (actual time=15.804..19.984 rows=6377 loops=1)
+         Filter: ((waktu_lapor >= '2024-03-01 00:00:00'::timestamp without time zone) AND (waktu_lapor < '2024-04-01 00:00:00'::timestamp without time zone))
+         Rows Removed by Filter: 193623
+         Buffers: shared hit=2858
+ Planning:
+   Buffers: shared hit=15
+ Planning Time: 0.174 ms
+ Execution Time: 21.968 ms
+(12 rows)
+
+SELECT 'Q-B hasil' AS cek, md5(string_agg(concat_ws('|',id_kategori,n,r,d), ',' ORDER BY id_kategori)) AS sidik
+  FROM (SELECT id_kategori, COUNT(*) n, ROUND(AVG(respon_time_menit),2) r, ROUND(AVG(durasi_penanganan_menit),2) d
+          FROM laporan_kejadian WHERE waktu_lapor >= '2024-03-01' AND waktu_lapor < '2024-04-01'
+         GROUP BY id_kategori) x;
+    cek    |              sidik               
+-----------+----------------------------------
+ Q-B hasil | 58ffa093cdb74e025b1437239a3b2163
+(1 row)
+
+SELECT '--- Q-C kinerja satu unit dalam sebulan' AS query_uji;
+                query_uji                
+-----------------------------------------
+ --- Q-C kinerja satu unit dalam sebulan
+(1 row)
+
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING ON, SUMMARY ON)
+SELECT COUNT(*), ROUND(AVG(l.respon_time_menit),2)
+  FROM penanganan_laporan pl JOIN laporan_kejadian l ON l.id_laporan = pl.id_laporan
+ WHERE pl.id_unit = 7 AND pl.peran_unit = 'utama'
+   AND l.waktu_lapor >= '2024-03-01' AND l.waktu_lapor < '2024-04-01';
+                                                                                QUERY PLAN                                                                                
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=52.173..52.178 rows=1 loops=1)
+   Buffers: shared hit=4300
+   ->  Hash Join (actual time=42.031..52.030 rows=797 loops=1)
+         Hash Cond: (pl.id_laporan = l.id_laporan)
+         Buffers: shared hit=4300
+         ->  Seq Scan on penanganan_laporan pl (actual time=0.011..24.107 rows=25000 loops=1)
+               Filter: ((id_unit = 7) AND ((peran_unit)::text = 'utama'::text))
+               Rows Removed by Filter: 241666
+               Buffers: shared hit=1442
+         ->  Hash (actual time=21.230..21.232 rows=6377 loops=1)
+               Buckets: 8192  Batches: 1  Memory Usage: 339kB
+               Buffers: shared hit=2858
+               ->  Seq Scan on laporan_kejadian l (actual time=15.538..20.050 rows=6377 loops=1)
+                     Filter: ((waktu_lapor >= '2024-03-01 00:00:00'::timestamp without time zone) AND (waktu_lapor < '2024-04-01 00:00:00'::timestamp without time zone))
+                     Rows Removed by Filter: 193623
+                     Buffers: shared hit=2858
+ Planning:
+   Buffers: shared hit=39
+ Planning Time: 0.532 ms
+ Execution Time: 52.229 ms
+(20 rows)
+
+SELECT 'Q-C hasil' AS cek, COUNT(*) AS baris, ROUND(AVG(l.respon_time_menit),2) AS rata
+  FROM penanganan_laporan pl JOIN laporan_kejadian l ON l.id_laporan = pl.id_laporan
+ WHERE pl.id_unit = 7 AND pl.peran_unit = 'utama'
+   AND l.waktu_lapor >= '2024-03-01' AND l.waktu_lapor < '2024-04-01';
+    cek    | baris | rata  
+-----------+-------+-------
+ Q-C hasil |   797 | 27.00
+(1 row)
+
+CREATE INDEX ix_laporan_status_waktu ON laporan_kejadian (status_laporan, waktu_lapor);
+CREATE INDEX
+CREATE INDEX ix_laporan_waktu_rekap ON laporan_kejadian (waktu_lapor)
+  INCLUDE (id_kategori, respon_time_menit, durasi_penanganan_menit);
+CREATE INDEX
+CREATE INDEX ix_penanganan_unit ON penanganan_laporan (id_unit, peran_unit);
+CREATE INDEX
+ANALYZE laporan_kejadian;
+ANALYZE
+ANALYZE penanganan_laporan;
+ANALYZE
+SELECT '=== SESUDAH INDEKS ===' AS info;
+          info          
+------------------------
+ === SESUDAH INDEKS ===
+(1 row)
+
+SELECT '--- Q-A antrean approval lama' AS query_uji;
+           query_uji           
+-------------------------------
+ --- Q-A antrean approval lama
+(1 row)
+
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING ON, SUMMARY ON)
+SELECT id_laporan, waktu_lapor FROM laporan_kejadian
+ WHERE status_laporan = 'menunggu_approval' AND waktu_lapor < '2024-01-01';
+                                                                 QUERY PLAN                                                                  
+---------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using ix_laporan_status_waktu on laporan_kejadian (actual time=0.039..1.460 rows=1501 loops=1)
+   Index Cond: (((status_laporan)::text = 'menunggu_approval'::text) AND (waktu_lapor < '2024-01-01 00:00:00'::timestamp without time zone))
+   Buffers: shared hit=1501 read=12
+ Planning:
+   Buffers: shared hit=17 read=2
+ Planning Time: 0.221 ms
+ Execution Time: 1.553 ms
+(7 rows)
+
+SELECT 'Q-A hasil' AS cek, COUNT(*) AS baris, md5(string_agg(id_laporan::text, ',' ORDER BY id_laporan)) AS sidik
+  FROM laporan_kejadian WHERE status_laporan = 'menunggu_approval' AND waktu_lapor < '2024-01-01';
+    cek    | baris |              sidik               
+-----------+-------+----------------------------------
+ Q-A hasil |  1501 | bb0d155fcca2af0edb4436a0472ec67d
+(1 row)
+
+SELECT '--- Q-B rekap satu bulan per kategori' AS query_uji;
+               query_uji               
+---------------------------------------
+ --- Q-B rekap satu bulan per kategori
+(1 row)
+
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING ON, SUMMARY ON)
+SELECT id_kategori, COUNT(*), ROUND(AVG(respon_time_menit),2), ROUND(AVG(durasi_penanganan_menit),2)
+  FROM laporan_kejadian WHERE waktu_lapor >= '2024-03-01' AND waktu_lapor < '2024-04-01'
+ GROUP BY id_kategori;
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ HashAggregate (actual time=3.601..3.610 rows=9 loops=1)
+   Group Key: id_kategori
+   Batches: 1  Memory Usage: 24kB
+   Buffers: shared hit=92 read=34
+   ->  Index Only Scan using ix_laporan_waktu_rekap on laporan_kejadian (actual time=0.044..1.934 rows=6377 loops=1)
+         Index Cond: ((waktu_lapor >= '2024-03-01 00:00:00'::timestamp without time zone) AND (waktu_lapor < '2024-04-01 00:00:00'::timestamp without time zone))
+         Heap Fetches: 6377
+         Buffers: shared hit=92 read=34
+ Planning:
+   Buffers: shared hit=15
+ Planning Time: 0.127 ms
+ Execution Time: 3.639 ms
+(12 rows)
+
+SELECT 'Q-B hasil' AS cek, md5(string_agg(concat_ws('|',id_kategori,n,r,d), ',' ORDER BY id_kategori)) AS sidik
+  FROM (SELECT id_kategori, COUNT(*) n, ROUND(AVG(respon_time_menit),2) r, ROUND(AVG(durasi_penanganan_menit),2) d
+          FROM laporan_kejadian WHERE waktu_lapor >= '2024-03-01' AND waktu_lapor < '2024-04-01'
+         GROUP BY id_kategori) x;
+    cek    |              sidik               
+-----------+----------------------------------
+ Q-B hasil | 58ffa093cdb74e025b1437239a3b2163
+(1 row)
+
+SELECT '--- Q-C kinerja satu unit dalam sebulan' AS query_uji;
+                query_uji                
+-----------------------------------------
+ --- Q-C kinerja satu unit dalam sebulan
+(1 row)
+
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING ON, SUMMARY ON)
+SELECT COUNT(*), ROUND(AVG(l.respon_time_menit),2)
+  FROM penanganan_laporan pl JOIN laporan_kejadian l ON l.id_laporan = pl.id_laporan
+ WHERE pl.id_unit = 7 AND pl.peran_unit = 'utama'
+   AND l.waktu_lapor >= '2024-03-01' AND l.waktu_lapor < '2024-04-01';
+                                                                                  QUERY PLAN                                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=14.997..15.002 rows=1 loops=1)
+   Buffers: shared hit=1211 read=24
+   ->  Hash Join (actual time=12.956..14.880 rows=797 loops=1)
+         Hash Cond: (pl.id_laporan = l.id_laporan)
+         Buffers: shared hit=1211 read=24
+         ->  Bitmap Heap Scan on penanganan_laporan pl (actual time=0.946..6.907 rows=25000 loops=1)
+               Recheck Cond: ((id_unit = 7) AND ((peran_unit)::text = 'utama'::text))
+               Heap Blocks: exact=1082
+               Buffers: shared hit=1085 read=24
+               ->  Bitmap Index Scan on ix_penanganan_unit (actual time=0.806..0.807 rows=25000 loops=1)
+                     Index Cond: ((id_unit = 7) AND ((peran_unit)::text = 'utama'::text))
+                     Buffers: shared hit=3 read=24
+         ->  Hash (actual time=2.564..2.566 rows=6377 loops=1)
+               Buckets: 8192  Batches: 1  Memory Usage: 339kB
+               Buffers: shared hit=126
+               ->  Index Scan using ix_laporan_waktu_rekap on laporan_kejadian l (actual time=0.029..1.609 rows=6377 loops=1)
+                     Index Cond: ((waktu_lapor >= '2024-03-01 00:00:00'::timestamp without time zone) AND (waktu_lapor < '2024-04-01 00:00:00'::timestamp without time zone))
+                     Buffers: shared hit=126
+ Planning:
+   Buffers: shared hit=29 read=1
+ Planning Time: 0.610 ms
+ Execution Time: 15.061 ms
+(22 rows)
+
+SELECT 'Q-C hasil' AS cek, COUNT(*) AS baris, ROUND(AVG(l.respon_time_menit),2) AS rata
+  FROM penanganan_laporan pl JOIN laporan_kejadian l ON l.id_laporan = pl.id_laporan
+ WHERE pl.id_unit = 7 AND pl.peran_unit = 'utama'
+   AND l.waktu_lapor >= '2024-03-01' AND l.waktu_lapor < '2024-04-01';
+    cek    | baris | rata  
+-----------+-------+-------
+ Q-C hasil |   797 | 27.00
+(1 row)
+
